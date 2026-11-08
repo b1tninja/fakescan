@@ -69,7 +69,8 @@ else `ScannerAdfEmpty`.
 | `offline`, `internal` | `500` | `500`, job aborted | `Aborted`, `AbortedBySystem` |
 | `cancel` plan kind (panel cancel) | - | `404` | `Canceled`, `JobCanceledAtDevice` |
 | client `DELETE` of an open job | - | `404` | `Canceled`, `JobCanceledByUser` |
-| `abort` plan kind / `abort_retrieve*` | - | `200` with the full `Content-Length`, body cut, connection reset; the page is not counted, the next `NextDocument` sends it again | `Processing` |
+| `abort` plan kind | - | `200` with the full `Content-Length`, body cut, connection reset; the page is not counted, the next `NextDocument` sends it again | `Processing` |
+| `abort_retrieve*` (legacy) | - | the same cut, but the page counts as delivered (as on WS-Scan) | `Processing` |
 | idle timeout (`FAKESCAN_JOB_TIMEOUT_SECS`) | - | `404` | `Aborted`, `AbortedBySystem` |
 | `empty_feeder_brother` | `503` after `empty_feeder_delay_ms` | - | - |
 

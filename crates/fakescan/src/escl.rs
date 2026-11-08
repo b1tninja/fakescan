@@ -982,7 +982,8 @@ async fn next_document(
         &format!(
             "job {} page {} bytes={}{}",
             job.id,
-            job.page_index,
+            // A plan cut leaves the page undelivered, so it is the one after page_index.
+            job.page_index + u32::from(cut.is_some()),
             image.len(),
             if cut_at.is_some() { " cut" } else { "" }
         ),
