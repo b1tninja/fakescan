@@ -39,6 +39,10 @@ pub enum FaultKind {
     /// Transport only: the MTOM stream is cut, no scanner condition.
     #[serde(alias = "abort_retrieve", alias = "cut")]
     Abort,
+    /// Someone presses Cancel on the device panel: the running job ends `Canceled` /
+    /// `JobCanceledAtDevice`, unfed sheets stay in the tray, no scanner condition.
+    #[serde(alias = "cancel_at_device", alias = "panel_cancel")]
+    Cancel,
 }
 
 impl FaultKind {
@@ -53,12 +57,16 @@ impl FaultKind {
             FaultKind::LampError => "lamp_error",
             FaultKind::Busy => "busy",
             FaultKind::Abort => "abort",
+            FaultKind::Cancel => "cancel",
         }
     }
 
     /// Sticky by default for real device conditions; transient for busy / empty / abort.
     pub fn default_sticky(self) -> bool {
-        !matches!(self, FaultKind::Busy | FaultKind::Empty | FaultKind::Abort)
+        !matches!(
+            self,
+            FaultKind::Busy | FaultKind::Empty | FaultKind::Abort | FaultKind::Cancel
+        )
     }
 
     /// SOAP fault reason (substring-mapped to a `wscn:` subcode in `wsd/mod.rs`).
@@ -73,6 +81,7 @@ impl FaultKind {
             FaultKind::LampError => "ServerErrorNotAcceptingJobs: LampError",
             FaultKind::Busy => "ServerErrorNotAcceptingJobs: device busy",
             FaultKind::Abort => "connection reset",
+            FaultKind::Cancel => "ClientErrorJobCancelled: canceled at the device panel",
         }
     }
 
@@ -628,6 +637,27 @@ impl World {
         }
     }
 
+    /// Cancel pressed on the panel: the job leaves the active set as `Canceled` /
+    /// `JobCanceledAtDevice` and the sheets it never fed go back on the tray.
+    pub(super) fn cancel_at_device(&mut self, job_id: i32) {
+        let Some(job) = self.jobs.get(&job_id) else {
+            return;
+        };
+        if job.aborted || job.pages_left == 0 {
+            return;
+        }
+        let mut job = self.jobs.remove(&job_id).expect("job present");
+        job.state_reason = "JobCanceledAtDevice".into();
+        self.push_job_history(&job, "Canceled", "JobCanceledAtDevice");
+        self.return_sheets(job.unfed_sheets());
+        self.note(
+            "job",
+            "CancelAtDevice",
+            "ok",
+            &format!("id={job_id} state=Canceled reason=JobCanceledAtDevice"),
+        );
+    }
+
     fn any_active_job(&self) -> bool {
         self.jobs.values().any(|j| !j.aborted && j.pages_left > 0)
     }
@@ -656,6 +686,21 @@ impl World {
                     self.plan.armed.push(kind);
                 }
             }
+            FaultKind::Cancel => match job_id {
+                Some(j) => self.cancel_at_device(j),
+                None => {
+                    let mut open: Vec<i32> = self
+                        .jobs
+                        .iter()
+                        .filter(|(_, j)| !j.aborted && j.pages_left > 0)
+                        .map(|(id, _)| *id)
+                        .collect();
+                    open.sort_unstable();
+                    for j in open {
+                        self.cancel_at_device(j);
+                    }
+                }
+            },
             k => {
                 if sticky {
                     self.raise_kind(k, true);
@@ -726,6 +771,13 @@ impl World {
             match self.plan.entries[idx].trigger {
                 Trigger::Now => {
                     let jid = self.plan.entries[idx].job;
+                    // A panel cancel with nothing running waits for the next job.
+                    if self.plan.entries[idx].kind == FaultKind::Cancel
+                        && jid.is_none()
+                        && !self.any_active_job()
+                    {
+                        continue;
+                    }
                     if let Some(j) = jid {
                         if !self
                             .jobs
@@ -857,6 +909,40 @@ mod tests {
     fn plan(w: &mut World, v: Value) {
         let b: PlanBody = serde_json::from_value(v).expect("plan json");
         w.add_fault_plan(b).expect("add plan");
+    }
+
+    #[test]
+    fn panel_cancel_ends_the_job_and_returns_unfed_sheets() {
+        let mut w = world(4);
+        plan(
+            &mut w,
+            json!({"kind": "cancel", "when": {"after_pages": 1}}),
+        );
+        let (id, tok) = start(&mut w);
+        assert_eq!(w.pages_remaining(), 0);
+        w.retrieve_image(id, &tok).expect("page 1");
+        let err = w.retrieve_image(id, &tok).unwrap_err().to_string();
+        assert!(err.contains("ClientErrorJobCancelled"), "{err}");
+        assert!(w.get_job(id).is_none());
+        let h = w.job_history().last().expect("history");
+        assert_eq!(
+            (h.id, h.state.as_str(), h.reason.as_str()),
+            (id, "Canceled", "JobCanceledAtDevice")
+        );
+        assert_eq!(w.pages_remaining(), 3, "unfed sheets back on the tray");
+        assert!(w.drain_pending_condition_changes().is_empty());
+        assert!(w.scanner_state_reasons().iter().all(|r| *r == "None"));
+    }
+
+    #[test]
+    fn panel_cancel_now_waits_for_a_job() {
+        let mut w = world(2);
+        plan(&mut w, json!({"kind": "cancel", "when": "now"}));
+        assert!(w.status().fault_plan.iter().any(|e| !e.fired));
+        let (id, tok) = start(&mut w);
+        let err = w.retrieve_image(id, &tok).unwrap_err().to_string();
+        assert!(err.contains("ClientErrorJobCancelled"), "{err}");
+        assert_eq!(w.pages_remaining(), 2);
     }
 
     #[test]

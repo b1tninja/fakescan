@@ -159,7 +159,7 @@ dialog form > .actions { display: flex; gap: 8px; justify-content: flex-end; mar
   var FAULT_LABEL = { jam: "Jam", cover_open: "Cover open", multi_feed: "Multi-feed", lamp_error: "Lamp error", busy: "Busy", offline: "Offline", empty_feeder_brother: "Empty feeder (Brother: busy after delay)" };
   var devices = [], statuses = {}, profiles = [], lastSig = "", timer = null, inflight = false;
   var openDetails = {};
-  var INJECT_KINDS = ["cover_open", "jam", "multi_feed", "interlock_open", "empty", "offline", "lamp_error", "busy", "abort"];
+  var INJECT_KINDS = ["cover_open", "jam", "multi_feed", "interlock_open", "empty", "offline", "lamp_error", "busy", "abort", "cancel"];
   var injectForm = {};
   var dialogTarget = null;
 

@@ -199,6 +199,7 @@ Entry: `{kind, when, sticky?, one_shot?, job?, pages?}`.
 | `empty` | `wscn:ClientErrorNoImagesAvailable` | none; job ends `Completed` / `JobCompletedWithErrors` | no |
 | `busy` | `wscn:ServerErrorNotAcceptingJobs` | none; one refusal | no |
 | `abort` | none (transport only: the stream is cut) | none | no |
+| `cancel` | `wscn:ClientErrorJobCancelled` (Cancel pressed on the panel: the job ends `Canceled` / `JobCanceledAtDevice`, unfed sheets stay in the tray; `"now"` with no job waits for one) | none | no |
 
 Fault subcode choice: `ScanServiceFaultValuesType` in `WDPScan.xsd` has no cover / door / jam value
 ([reference/faults.md](reference/faults.md)). `ClientErrorMediaJam`, `ClientErrorCoverOpen`, `ClientErrorMultipleFeed`
