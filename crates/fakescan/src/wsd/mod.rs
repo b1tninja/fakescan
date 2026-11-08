@@ -1087,7 +1087,7 @@ fn mtom_response(
 }
 
 /// `cfg == 0` → half of `body_len`; otherwise min(cfg, body_len-1), at least 1.
-fn abort_cut_len(body_len: usize, cfg: usize) -> usize {
+pub(crate) fn abort_cut_len(body_len: usize, cfg: usize) -> usize {
     if body_len <= 1 {
         return body_len.saturating_sub(1);
     }
@@ -1100,7 +1100,7 @@ fn abort_cut_len(body_len: usize, cfg: usize) -> usize {
 }
 
 /// Pace a known-length body at about `bps` bytes/sec (8 KiB chunks).
-fn throttled_body(
+pub(crate) fn throttled_body(
     body: Vec<u8>,
     bps: u64,
     live: Option<crate::state::LiveCut>,
@@ -1153,7 +1153,7 @@ fn throttled_body(
 
 /// Send up to `abort_after` bytes (optionally paced), then fail the stream so the
 /// client sees a mid-transfer drop while `Content-Length` still claimed the full body.
-fn aborted_body(
+pub(crate) fn aborted_body(
     body: Vec<u8>,
     abort_after: usize,
     bps: u64,

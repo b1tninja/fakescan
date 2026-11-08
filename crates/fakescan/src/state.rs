@@ -310,6 +310,8 @@ pub struct World {
     pending_condition_changes: Vec<ConditionChange>,
     /// Ring of every Validate/Create ticket seen (`GET /v1/tickets`).
     tickets: crate::tickets::TicketLog,
+    /// eSCL job URIs issued by `POST /eSCL/ScanJobs` (cleared with the job history).
+    escl_jobs: crate::escl::EsclJobs,
 }
 
 /// One finished job row for `GetJobHistory`.
@@ -768,7 +770,17 @@ impl World {
             condition_raised_at: HashMap::new(),
             pending_condition_changes: Vec::new(),
             tickets: crate::tickets::TicketLog::default(),
+            escl_jobs: crate::escl::EsclJobs::default(),
         }
+    }
+
+    /// eSCL job URIs this device has issued (newest last).
+    pub fn escl_jobs(&self) -> &crate::escl::EsclJobs {
+        &self.escl_jobs
+    }
+
+    pub fn escl_jobs_mut(&mut self) -> &mut crate::escl::EsclJobs {
+        &mut self.escl_jobs
     }
 
     /// The scan-ticket ring (interior-locked; recording needs only `&World`).
@@ -2174,6 +2186,7 @@ impl World {
         self.subscription_deadline = None;
         self.pending_push.clear();
         self.job_history.clear();
+        self.escl_jobs = crate::escl::EsclJobs::default();
         self.condition_history.clear();
         self.condition_raised_at.clear();
         self.pending_condition_changes.clear();
@@ -2331,6 +2344,7 @@ impl World {
         self.subscription_deadline = None;
         self.pending_push.clear();
         self.job_history.clear();
+        self.escl_jobs = crate::escl::EsclJobs::default();
         self.condition_history.clear();
         self.condition_raised_at.clear();
         self.pending_condition_changes.clear();
@@ -2835,6 +2849,29 @@ impl World {
             &format!("id={job_id} removed={removed}"),
         );
         Ok(())
+    }
+
+    /// End an open job `Aborted` with `reason` (eSCL: the device stopped mid-job and the job
+    /// cannot continue). Sheets it never fed go back on the tray. No-op for a finished job.
+    pub fn abort_job(&mut self, job_id: i32, reason: &str) {
+        let open = self
+            .jobs
+            .get(&job_id)
+            .is_some_and(|j| !j.aborted && j.pages_left > 0);
+        if !open {
+            return;
+        }
+        let mut job = self.jobs.remove(&job_id).expect("job present");
+        job.aborted = true;
+        job.state_reason = reason.into();
+        self.push_job_history(&job, "Aborted", reason);
+        self.return_sheets(job.unfed_sheets());
+        self.note(
+            "job",
+            "AbortJob",
+            "fault",
+            &format!("id={job_id} state=Aborted reason={reason}"),
+        );
     }
 
     /// Sheets a cancelled or timed-out job never fed go back on the tray, so the next job starts at the first of them.

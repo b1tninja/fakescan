@@ -1,4 +1,4 @@
-//! fakescan library: profiles, control-plane state, WSD Scan Service.
+//! fakescan library: profiles, control-plane state, WSD Scan Service, eSCL scan service.
 
 pub mod ctl;
 pub mod daemon;
@@ -7,6 +7,7 @@ pub mod diag_v2;
 pub mod diag_v3;
 pub mod discovery;
 pub mod effects;
+pub mod escl;
 pub mod image_charts;
 pub mod image_gen;
 pub mod image_iso;

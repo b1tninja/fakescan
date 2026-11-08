@@ -10,6 +10,7 @@ Root [README](../README.md) is the quick start.
 | [deploy.md](deploy.md) | Docker / GHCR / LAN advertise |
 | [windows.md](windows.md) | PowerShell helpers, discovery verdicts, elevated helper for Imaging remove, Add device (person required) |
 | [linux-client.md](linux-client.md) | sane-airscan / `scanimage` against `/ScannerService` |
+| [escl.md](escl.md) | eSCL (AirScan) on `/eSCL/*`: endpoints, profile and fault mapping |
 | [patterns.md](patterns.md) | Synthetic page layouts, QR, tester progression |
 | [diag-page-v3.md](diag-page-v3.md) | The default `diag` test page: parametric layout v3, any sheet size, layout JSON + vector primitives |
 | [defects.md](defects.md) | **Shipped** image effects, presets, Gray8 |

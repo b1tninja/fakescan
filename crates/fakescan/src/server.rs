@@ -376,7 +376,9 @@ pub fn device_router_ctx(
             .route("/ScannerService", post(wsd::scanner_service))
             .route("/ScannerService/", post(wsd::scanner_service))
             .route("/WebServices/ScannerService", post(wsd::scanner_service))
-            .route("/WebServices/ScannerService/", post(wsd::scanner_service));
+            .route("/WebServices/ScannerService/", post(wsd::scanner_service))
+            // eSCL (AirScan) over plain HTTP: the same device, a second protocol.
+            .merge(crate::escl::routes());
     }
     let app = app.with_state(world);
     match ctx {
@@ -429,6 +431,12 @@ pub fn manager_router(manager: Arc<DeviceManager>) -> Router {
     )
 }
 
+/// Path prefix a device request arrived under: `/d/{id}` for a prefixed route, empty for the
+/// legacy default-device routes. Inserted by [`dispatch`] so a protocol that hands URIs back
+/// (eSCL job `Location`) can name the same mount.
+#[derive(Debug, Clone, Default)]
+pub struct MountPrefix(pub String);
+
 fn not_found(msg: &str) -> axum::response::Response {
     (
         axum::http::StatusCode::NOT_FOUND,
@@ -443,21 +451,22 @@ async fn dispatch(
 ) -> axum::response::Response {
     use tower::ServiceExt;
     let path = req.uri().path().to_string();
-    let (handle, inner_path) = if let Some(rest) = path.strip_prefix("/d/") {
+    let (handle, inner_path, prefix) = if let Some(rest) = path.strip_prefix("/d/") {
         let (id, tail) = match rest.find('/') {
             Some(i) => (&rest[..i], &rest[i..]),
             None => (rest, "/"),
         };
         match manager.get(id).await {
-            Some(h) => (h, tail.to_string()),
+            Some(h) => (h, tail.to_string(), format!("/d/{id}")),
             None => return not_found("unknown device"),
         }
     } else {
         match manager.default_device().await {
-            Some(h) => (h, path.clone()),
+            Some(h) => (h, path.clone(), String::new()),
             None => return not_found("unknown device"),
         }
     };
+    req.extensions_mut().insert(MountPrefix(prefix));
     let pq = match req.uri().query() {
         Some(q) => format!("{inner_path}?{q}"),
         None => inner_path,

@@ -82,6 +82,13 @@ WSD SOAP is parsed and built through one `wsd::xml::Element` tree (`parse` / `to
 
 Published capabilities come from the active JSON profile (dpi lists, formats, page sizes, presence/absence of optical dpi).
 
+## eSCL path
+
+`escl.rs` serves `/eSCL/ScannerCapabilities`, `/eSCL/ScannerStatus`, `/eSCL/ScanJobs` (POST), `{job}/NextDocument` and
+`DELETE {job}` next to the WSD endpoints (same port, same `World`). `ScanSettings` are translated into a scan ticket for
+`World::create_job` and `NextDocument` is `World::retrieve_image_with_peer`, so both protocols share one job machine,
+feeder stack and fault plan; only the edge (HTTP status, `State` / `AdfState`, `JobInfo`) differs. See [escl.md](escl.md).
+
 ## WIA USD path (P1)
 
 A user-mode WIA 2.0 minidriver (patterned on Microsoft `wiadriverex` / `ProdScan`) that:

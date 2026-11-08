@@ -8,7 +8,7 @@
   <a href="https://github.com/b1tninja/fakescan/actions/workflows/ci.yml"><img src="https://github.com/b1tninja/fakescan/actions/workflows/ci.yml/badge.svg" alt="ci" /></a>
 </p>
 
-A **fake scanner** for testing acquire paths: scriptable glass/feeder, synthetic page patterns, image defects, and capability profiles that look like real WIA / WSD devices — without a physical MFP.
+A **fake scanner** for testing acquire paths: scriptable glass/feeder, synthetic page patterns, image defects, and capability profiles that look like real WIA / WSD devices — without a physical MFP. The same device also speaks eSCL (AirScan) over plain HTTP ([docs/escl.md](docs/escl.md)).
 
 Built for [pdfcraft](https://github.com/storytold/pdfcraft) and similar apps (sticky `FEED_READY`, page counts, format refusals, deskew/despeckle stress). **pdfcraft** implements WIA/UI; **fakescan** implements the fake device and control API; end-to-end pdfcraft exerciser tests live in **pdfcraft-fakescan** ([stack](https://github.com/storytold/pdfcraft-fakescan/blob/main/docs/stack.md) when published, or `../pdfcraft-fakescan/docs/stack.md` in a monorepo). Companion **[fakeprint](https://github.com/b1tninja/fakeprint)** covers WSD Print on `:3921`. How the two scan/print labs differ: [docs/siblings.md](docs/siblings.md).
 
@@ -39,6 +39,7 @@ Layout, parameters and what each element measures: [docs/diag-page-v3.md](docs/d
 | [docs/prior-art.md](docs/prior-art.md) | Why not WIA samples alone |
 | [docs/deploy.md](docs/deploy.md) | Docker / LAN |
 | [docs/linux-client.md](docs/linux-client.md) | sane-airscan |
+| [docs/escl.md](docs/escl.md) | eSCL (AirScan) endpoints, profile and fault mapping |
 | [docs/patterns.md](docs/patterns.md) | Page layouts + tester progression |
 | [docs/defects.md](docs/defects.md) | Skew, speckles, streaks, hole punches, Gray8 |
 
@@ -107,6 +108,7 @@ Read-only, in this tree (they show up after the next start): `GET /v1/jobs` (sca
 | WS-Discovery Hello (+ ProbeMatch when port free) | working |
 | WS-Scan SOAP + MTOM RetrieveImage (common WIA formats + multi-page) | wire OK — WIA accept still CancelJob ~30s / `0x80004005` ([e2e-wia-status.md](docs/e2e-wia-status.md), [mtom-retrieveimage.md](docs/specs/mtom-retrieveimage.md)) |
 | WS-Transfer Get (ThisModel / ThisDevice / Host+Hosted + PnP-X) | working |
+| eSCL `/eSCL/*` (capabilities, status, ScanJobs, NextDocument, DELETE; same profiles and fault plan; plain HTTP, no mDNS) | working — [escl.md](docs/escl.md) |
 | Image effects (skew, speckles, streaks, hole punch) | working — [defects.md](docs/defects.md) |
 | ColorProcessing RGB24 / Grayscale8 | working |
 | Windows Imaging install + WIA Connect | **live** (person Add once); glass acquire **partial** — [e2e-wia-status.md](docs/e2e-wia-status.md) |
